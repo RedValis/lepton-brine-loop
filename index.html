@@ -1,0 +1,15 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Brine Loop bench logger</title>
+<style>body{font:16px system-ui;max-width:640px;margin:auto;padding:18px;background:#f4f8f8;color:#123}input,select,button{font:inherit;padding:9px;margin:4px 0;width:100%;box-sizing:border-box}button{background:#0b6e75;color:#fff;border:0;border-radius:8px}table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:5px;border-bottom:1px solid #ccd}#o{font-size:20px;font-weight:600}svg{width:100%;background:#fff}</style></head><body>
+<h1>Brine Loop bench logger</h1><p>Weigh a tray of thirsty salt (calcium or magnesium chloride, the salts left when farm brine is dried down). At night it should gain water from air. Under heat it should give it back.</p>
+<label>Phase<select id="p"><option value="night">Absorbing (night)</option><option value="day">Releasing (heat)</option></select></label>
+<label>Tray weight, g<input id="w" type="number" step="0.1"></label><label>Humidity, % (optional)<input id="h" type="number"></label><label>Tray area, cm²<input id="a" type="number" value="300"></label>
+<button id="add">Log reading</button><p id="o"></p><svg id="c" viewBox="0 0 600 200"></svg><table><thead><tr><th>Time</th><th>Phase</th><th>g</th><th>RH</th></tr></thead><tbody id="t"></tbody></table><button id="csv">Download CSV</button><button id="clr">Clear</button>
+<script>
+const $=i=>document.getElementById(i);let L=JSON.parse(localStorage.brine||'[]');
+function summary(L,area){let up=0,down=0;for(let i=1;i<L.length;i++){const d=L[i].w-L[i-1].w;if(L[i].p==='night'&&d>0)up+=d;if(L[i].p==='day'&&d<0)down-=d}return{up,down,perM2:up/1000/(area/1e4)}}
+function draw(){localStorage.brine=JSON.stringify(L);$('t').replaceChildren(...L.map(x=>{const r=document.createElement('tr');[new Date(x.t).toLocaleTimeString(),x.p,x.w,x.h||'-'].forEach(v=>r.insertCell().textContent=v);return r}));
+const s=summary(L,+$('a').value||300);$('o').textContent=L.length<2?'Log at least two readings.':`Absorbed ${s.up.toFixed(1)} g (${s.perM2.toFixed(3)} L per m²). Released ${s.down.toFixed(1)} g.`;
+if(L.length>1){const t0=L[0].t,dt=L.at(-1).t-t0||1,W=L.map(x=>x.w),a=Math.min(...W),b=Math.max(...W)-a||1;$('c').innerHTML='<polyline fill="none" stroke="#0b6e75" stroke-width="3" points="'+L.map(x=>(20+560*(x.t-t0)/dt)+','+(180-160*(x.w-a)/b)).join(' ')+'"/>'}else $('c').innerHTML=''}
+$('add').onclick=()=>{const w=parseFloat($('w').value);if(!(w>0))return alert('Enter the tray weight');L.push({t:Date.now(),p:$('p').value,w,h:parseFloat($('h').value)||null});$('w').value='';draw()};$('a').oninput=draw;$('clr').onclick=()=>{if(confirm('Clear all readings?')){L=[];draw()}};
+$('csv').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['time,phase,grams,humidity\n'+L.map(x=>[new Date(x.t).toISOString(),x.p,x.w,x.h??''].join()).join('\n')]));a.download='brine-log.csv';a.click()};draw();
+</script></body></html>
